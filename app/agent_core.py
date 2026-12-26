@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 import os
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
+
+from app.llm_client import LLMConfig, chat_completion
 
 
 def has_llm_api_key() -> bool:
@@ -23,7 +25,39 @@ class AgentCore:
     def register_tool(self, spec: ToolSpec) -> None:
         self.tools[spec.name] = spec
 
-    def step(self, task: str, tool_name: str | None = None, payload: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    def ask_llm(self, prompt: str, system_prompt: Optional[str] = None) -> Dict[str, Any]:
+        cfg = LLMConfig.from_env()
+        if cfg is None:
+            return {
+                "ok": False,
+                "configured": False,
+                "error": "LLM_API_KEY is not configured",
+            }
+        messages: List[Dict[str, str]] = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+        result = chat_completion(messages, config=cfg)
+        record: Dict[str, Any] = {
+            "task": prompt,
+            "tool": "llm_client",
+            "status": "completed" if result.get("ok") else "degraded",
+            "llm_configured": True,
+            "model": cfg.model,
+        }
+        if result.get("ok"):
+            record["output"] = result.get("content", "")
+        else:
+            record["error"] = result.get("error", "unknown_error")
+        self.history.append(record)
+        return result
+
+    def step(
+        self,
+        task: str,
+        tool_name: Optional[str] = None,
+        payload: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         payload = payload or {}
         record: Dict[str, Any] = {
             "task": task,
