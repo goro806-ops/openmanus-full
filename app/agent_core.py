@@ -1,5 +1,10 @@
 from dataclasses import dataclass, field
+import os
 from typing import Any, Callable, Dict, List
+
+
+def has_llm_api_key() -> bool:
+    return bool(os.environ.get("LLM_API_KEY", "").strip())
 
 
 @dataclass
@@ -20,7 +25,12 @@ class AgentCore:
 
     def step(self, task: str, tool_name: str | None = None, payload: Dict[str, Any] | None = None) -> Dict[str, Any]:
         payload = payload or {}
-        record: Dict[str, Any] = {"task": task, "tool": tool_name, "status": "recorded"}
+        record: Dict[str, Any] = {
+            "task": task,
+            "tool": tool_name,
+            "status": "recorded",
+            "llm_configured": has_llm_api_key(),
+        }
         if tool_name and tool_name in self.tools:
             record["output"] = self.tools[tool_name].handler(payload)
             record["status"] = "executed"
