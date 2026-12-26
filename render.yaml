@@ -1,16 +1,14 @@
 services:
   - type: web
     name: openmanus-full
-    env: python
+    runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: python main.py
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python app/health.py
+    healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.0
+        value: "3.11.9"
       - key: LLM_API_KEY
         sync: false
-      - key: LLM_MODEL
-        value: claude-3-7-sonnet-20250219
-      - key: LLM_BASE_URL
-        value: https://api.anthropic.com/v1/
